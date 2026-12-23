@@ -86,14 +86,20 @@ jobs:
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -path '*build-tools*' -name aapt2 | sort | tail -1)"
           "$AAPT" dump badging "$APK" | grep -E '^package:|^application-label:' || true
           "$AAPT" dump badging "$APK" | grep -q "name='com.abinashgogoi.test.coincatcher' versionCode='7' versionName='2.3.4'"
-          echo "=== AAB verify ==="
-          jarsigner -verify "$AAB" | tail -2
-          echo "=== APK verify ==="
-          jarsigner -verify "$APK" | tail -2
-          echo "=== cleanup check ==="
+          echo "=== AAB verify (jar signature) ==="
+          jarsigner -verify "$AAB" | tail -3
+          jarsigner -verify "$AAB" | grep -q "jar verified"
+          jarsigner -verify -verbose -certs "$AAB" | grep -m1 -E "CN=" || true
+          echo "=== APK verify (apksigner) ==="
+          APKSIGNER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -path '*build-tools*' -name apksigner | sort | tail -1)"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | head -20
+          echo "=== cleanup check (catroid/src only; gradle files contain the applied patch) ==="
           cd catroid-src
-          git status --porcelain
-          test -z "$(git status --porcelain)"
+          git status --porcelain -- catroid/src
+          test -z "$(git status --porcelain -- catroid/src)"
+          test ! -e catroid/src/main/assets/coincatcher.zip
+          test ! -e catroid/src/main/bak_AndroidManifest.xml
+          test ! -e catroid/src/main/res/drawable-nodpi/bak_icon.png
           echo "ALL CHECKS PASSED"
       - name: Collect
         run: |
