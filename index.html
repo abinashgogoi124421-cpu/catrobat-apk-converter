@@ -263,22 +263,17 @@
       <summary>1. Create your upload keystore and add signing secrets</summary>
       <div style="padding-top:6px">
         <ol>
-          <li>On a PC/Mac with Java (or GitHub Codespaces), run the helper script from the repo:
-            <pre class="copy"><button type="button" data-copy>Copy</button><code>./scripts/create-upload-keystore.sh YOUR_GITHUB_USER/YOUR_CONVERTER_REPO</code></pre>
-            <span>It generates <code>upload-key.jks</code> and, if the <code>gh</code> CLI is installed, sets the four secrets automatically. Keep the keystore file and passwords safe — you need them for every future update.</span>
-          </li>
-          <li>Or do it manually:
-            <pre class="copy"><button type="button" data-copy>Copy</button><code>keytool -genkeypair -v -keystore upload-key.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000</code></pre>
-          </li>
-          <li>Add these repository secrets (<i>Settings → Secrets and variables → Actions</i>):
-            <br><code>SIGNING_KEYSTORE_BASE64</code> — base64 of <code>upload-key.jks</code>
+          <li>In your converter repo open <b>Actions → Create upload keystore (one time) → Run workflow</b> (keep alias <code>upload</code>) and wait for it to finish.</li>
+          <li>Open the run, scroll to <b>Artifacts</b>, download <code>upload-keystore-READ-AND-DELETE.zip</code> and extract it. It contains <code>upload-key.jks</code> (your keystore — back it up, keep it private), <code>SIGNING_KEYSTORE_BASE64.txt</code> and <code>CREDENTIALS.txt</code>.</li>
+          <li>Go to <b>Settings → Secrets and variables → Actions → New repository secret</b> and add the four values listed in <code>CREDENTIALS.txt</code>:
+            <br><code>SIGNING_KEYSTORE_BASE64</code> — content of <code>SIGNING_KEYSTORE_BASE64.txt</code>
             <br><code>SIGNING_KEYSTORE_PASSWORD</code> — keystore password
-            <br><code>SIGNING_KEY_ALIAS</code> — key alias (e.g. <code>upload</code>)
+            <br><code>SIGNING_KEY_ALIAS</code> — key alias (<code>upload</code>)
             <br><code>SIGNING_KEY_PASSWORD</code> — key password
-            <pre class="copy"><button type="button" data-copy>Copy</button><code># macOS / Linux / Termux
-base64 -w0 upload-key.jks</code></pre>
           </li>
+          <li><b>Delete that workflow run and its artifact</b> after adding the secrets (the artifact also expires in 1 day automatically). Never commit the keystore to git.</li>
         </ol>
+        <p style="font-size:12.5px;color:var(--muted);margin:8px 0 0">Have a computer with Java? You can instead run <code>./scripts/create-upload-keystore.sh YOUR_GITHUB_USER/YOUR_CONVERTER_REPO</code> to generate the keystore locally and set the secrets automatically with the <code>gh</code> CLI.</p>
       </div>
     </details>
 

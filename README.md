@@ -8,8 +8,9 @@ your fork `abinashgogoi124421-cpu/Catroid`.
 ```
 index.html                          GitHub Pages web app (form + live progress)
 .github/workflows/convert.yml       Builds signed AAB + APK in GitHub Actions
+.github/workflows/create-keystore.yml  One-time upload keystore generator (Actions)
 patches/standalone-playstore.patch  Small patch applied to Catroid at build time
-scripts/create-upload-keystore.sh   One-time upload keystore + secrets helper
+scripts/create-upload-keystore.sh   Optional local keystore + secrets helper (needs Java)
 projects/                           Uploaded .catrobat projects live here
 ```
 
@@ -49,18 +50,22 @@ Your page will be at `https://YOUR_USER.github.io/catrobat-apk-converter/`.
 ### 3. Create your upload keystore + add secrets
 
 Google Play requires the bundle to be signed with **your own** upload key, never
-a debug key. Run the helper script on any computer with Java:
+a debug key. The easiest way (no computer needed):
+
+1. In the repo open **Actions → Create upload keystore (one time) → Run workflow**.
+2. When it finishes, open the run → **Artifacts** → download
+   `upload-keystore-READ-AND-DELETE.zip` and extract it. It contains
+   `upload-key.jks`, `SIGNING_KEYSTORE_BASE64.txt` and `CREDENTIALS.txt`
+   (all values for the four secrets).
+3. Back up `upload-key.jks` somewhere safe and private (you need it for every
+   future update).
+4. Add the four secrets below, then **delete the workflow run and artifact**
+   (the artifact also expires after 1 day).
+
+Alternative on a computer with Java (uses `keytool` + optional `gh` CLI):
 
 ```bash
 ./scripts/create-upload-keystore.sh YOUR_USER/catrobat-apk-converter
-```
-
-Or manually with `keytool`:
-
-```bash
-keytool -genkeypair -v -keystore upload-key.jks -storetype PKCS12 \
-  -alias upload -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 upload-key.jks   # macOS: base64 -i upload-key.jks
 ```
 
 Add these four secrets in **Settings → Secrets and variables → Actions**:
