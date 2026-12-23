@@ -7,12 +7,28 @@ your fork `abinashgogoi124421-cpu/Catroid`.
 
 ```
 index.html                          GitHub Pages web app (form + live progress)
+manifest.webmanifest                PWA manifest (installable app metadata + icons)
+sw.js                               Service worker (offline shell cache)
+icons/                              App icons (192/512, maskable, apple-touch-icon)
 .github/workflows/convert.yml       Builds signed AAB + APK in GitHub Actions
 .github/workflows/create-keystore.yml  One-time upload keystore generator (Actions)
 patches/standalone-playstore.patch  Small patch applied to Catroid at build time
 scripts/create-upload-keystore.sh   Optional local keystore + secrets helper (needs Java)
+scripts/generate-icons.mjs          Optional PWA icon generator (Bun)
 projects/                           Uploaded .catrobat projects live here
 ```
+
+## Install as an app (PWA)
+
+The page is an installable Progressive Web App:
+
+- **Android / Chrome / Edge:** open the page and tap **Install app** (or menu →
+  *Install app / Add to Home screen*). It opens full-screen like a native app.
+- **iPhone / iPad (Safari):** Share → **Add to Home Screen**.
+- After the first visit, the page shell is cached by `sw.js`, so it opens
+  offline (building of course still needs internet).
+- When you update `index.html`, bump `CACHE` in `sw.js` (e.g. `v1` → `v2`) so
+  installed users pick up the new version.
 
 ## What the patch fixes in Catroid
 
