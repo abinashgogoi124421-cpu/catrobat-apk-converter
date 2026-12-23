@@ -1,0 +1,113 @@
+name: TEMP test standalone Play build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: converter
+      - uses: actions/checkout@v4
+        with:
+          repository: abinashgogoi124421-cpu/Catroid
+          ref: ab4c9f2c7f4db9cb365aa39a1b056575084482ff
+          path: catroid-src
+          fetch-depth: 1
+      - name: Patch
+        working-directory: catroid-src
+        run: |
+          set -euo pipefail
+          git apply --check "$GITHUB_WORKSPACE/converter/patches/standalone-playstore.patch"
+          git apply "$GITHUB_WORKSPACE/converter/patches/standalone-playstore.patch"
+      - name: Get sample project
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/sample.catrobat" \
+            https://raw.githubusercontent.com/abinashgogoi124421-cpu/Catroid/develop/catroid/src/androidTest/assets/CoinCatcher2.catrobat
+          unzip -l "$RUNNER_TEMP/sample.catrobat" | head -5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ] && [ -n "${ANDROID_HOME:-}" ]; then
+            SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+            yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          fi
+      - name: Ephemeral keystore
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storetype PKCS12 -alias upload \
+            -keyalg RSA -keysize 2048 -validity 2 -storepass testpass123 -keypass testpass123 \
+            -dname "CN=Test, O=Test, C=IN"
+      - name: Build
+        working-directory: catroid-src
+        env:
+          SIGNING_KEYSTORE: ${{ runner.temp }}/test.jks
+          SIGNING_KEYSTORE_PASSWORD: testpass123
+          SIGNING_KEY_ALIAS: upload
+          SIGNING_KEY_PASSWORD: testpass123
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon \
+            -PprojectFile="$RUNNER_TEMP/sample.catrobat" \
+            -Psuffix=coincatcher \
+            -PpackageName=com.abinashgogoi.test \
+            -PversionCode=7 \
+            -PversionName=2.3.4 \
+            assembleStandaloneSignedRelease bundleStandaloneSignedRelease
+      - name: Verify outputs
+        run: |
+          set -euo pipefail
+          echo "=== outputs ==="
+          find catroid-src/catroid/build/outputs \( -name '*.aab' -o -name '*.apk' \) -ls
+          AAB=$(find catroid-src/catroid/build/outputs -name '*.aab' | head -1)
+          APK=$(find catroid-src/catroid/build/outputs -name '*.apk' | head -1)
+          echo "AAB=$AAB"
+          echo "APK=$APK"
+          echo "=== BuildConfig ==="
+          BC=catroid-src/catroid/build/generated/source/buildConfig/standalone/signedRelease/org/catrobat/catroid/BuildConfig.java
+          grep -E 'START_PROJECT|PROJECT_NAME|VERSION_CODE|VERSION_NAME|APPLICATION_ID|DEBUG' "$BC" || true
+          grep -q 'START_PROJECT = "coincatcher"' "$BC"
+          grep -q 'PROJECT_NAME = "Coin Catcher 2"' "$BC"
+          grep -q 'VERSION_CODE = 7' "$BC"
+          grep -q 'VERSION_NAME = "2.3.4"' "$BC"
+          grep -q 'APPLICATION_ID = "com.abinashgogoi.test.coincatcher"' "$BC"
+          echo "=== APK badging ==="
+          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -path '*build-tools*' -name aapt2 | sort | tail -1)"
+          "$AAPT" dump badging "$APK" | grep -E '^package:|^application-label:' || true
+          "$AAPT" dump badging "$APK" | grep -q "name='com.abinashgogoi.test.coincatcher' versionCode='7' versionName='2.3.4'"
+          echo "=== AAB verify ==="
+          jarsigner -verify "$AAB" | tail -2
+          echo "=== APK verify ==="
+          jarsigner -verify "$APK" | tail -2
+          echo "=== cleanup check ==="
+          cd catroid-src
+          git status --porcelain
+          test -z "$(git status --porcelain)"
+          echo "ALL CHECKS PASSED"
+      - name: Collect
+        run: |
+          mkdir -p dist
+          find catroid-src/catroid/build/outputs \( -name '*.aab' -o -name '*.apk' \) -exec cp {} dist/ \;
+          ls -lh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: temp-test-build
+          path: dist/*
+          retention-days: 1
