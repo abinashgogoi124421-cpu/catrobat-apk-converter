@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catrobat → Play Store Converter</title>
+<meta name="description" content="Convert .catrobat projects into signed AAB + APK builds for Google Play using GitHub Actions.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236d28d9'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white'%3E%F0%9F%90%B1%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f5f6fb; --card:#ffffff; --text:#12141c; --muted:#5d6475; --line:#e3e6ef;
+    --brand:#6d28d9; --brand-2:#4f46e5; --brand-soft:#f0ebff;
+    --ok:#0f9d58; --ok-soft:#e7f7ef; --warn:#b45309; --warn-soft:#fff5e5;
+    --err:#d93025; --err-soft:#feecea; --radius:16px;
+    --shadow:0 10px 30px rgba(18,20,28,.07);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d0f16; --card:#151823; --text:#f0f2f8; --muted:#9aa2b6; --line:#252a3a;
+      --brand:#a78bfa; --brand-2:#818cf8; --brand-soft:#1e1b3a;
+      --ok:#34d399; --ok-soft:#0f2a22; --warn:#fbbf24; --warn-soft:#2b210d;
+      --err:#f87171; --err-soft:#2c1414;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  a{color:var(--brand-2)}
+  code,pre{font-family:var(--mono)}
+  code{background:color-mix(in srgb,var(--brand) 10%,transparent);padding:.12em .4em;border-radius:6px;font-size:.9em;word-break:break-word}
+  .wrap{max-width:900px;margin:0 auto;padding:0 16px 64px}
+  .hero{padding:44px 0 22px;text-align:center}
+  .hero .badge{display:inline-flex;align-items:center;gap:8px;background:var(--brand-soft);color:var(--brand);font-weight:600;font-size:12.5px;padding:6px 12px;border-radius:999px;letter-spacing:.02em}
+  .hero h1{font-size:clamp(28px,6vw,42px);line-height:1.12;margin:16px 0 10px;letter-spacing:-.02em}
+  .hero h1 span{background:linear-gradient(90deg,var(--brand),var(--brand-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:var(--muted);max-width:560px;margin:0 auto;font-size:16px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+  .chip{font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;margin-top:18px}
+  .card h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
+  .stepnum{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;border-radius:8px;background:var(--brand);color:#fff;font-size:13.5px;font-weight:700}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 16px}
+  label{display:block;font-size:13px;font-weight:600;margin:12px 0 5px;color:var(--text)}
+  label .opt{font-weight:400;color:var(--muted)}
+  input[type=text],input[type=password],input[type=number],input[type=url]{
+    width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:14.5px;outline:none;transition:border-color .15s, box-shadow .15s;
+  }
+  input:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 22%,transparent)}
+  input:disabled{opacity:.6}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:640px){.row{grid-template-columns:1fr}}
+  .field-hint{font-size:12.5px;color:var(--muted);margin-top:5px}
+  .field-hint.bad{color:var(--err)}
+  .field-hint.good{color:var(--ok)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:11px;padding:12px 18px;font-size:14.5px;font-weight:650;cursor:pointer;transition:transform .08s, opacity .15s, background .15s;text-decoration:none;color:var(--text)}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;box-shadow:0 6px 18px color-mix(in srgb,var(--brand) 32%,transparent)}
+  .btn.ghost{background:var(--bg);border:1px solid var(--line)}
+  .btn.small{padding:9px 13px;font-size:13px;border-radius:9px}
+  .btn.wide{width:100%}
+  .btn-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+  .inline-row{display:flex;gap:8px;align-items:center}
+  .inline-row input{flex:1}
+  details.adv{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+  details.adv summary{cursor:pointer;font-size:13px;color:var(--muted);font-weight:600;user-select:none}
+  .check{display:flex;align-items:flex-start;gap:9px;font-size:13px;color:var(--muted);margin-top:12px;font-weight:400}
+  .check input{margin-top:2px;width:16px;height:16px;accent-color:var(--brand)}
+  .msg{padding:11px 13px;border-radius:10px;font-size:13.5px;margin-top:12px;display:none;word-break:break-word}
+  .msg.show{display:block}
+  .msg.ok{background:var(--ok-soft);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 30%,transparent)}
+  .msg.err{background:var(--err-soft);color:var(--err);border:1px solid color-mix(in srgb,var(--err) 30%,transparent)}
+  .msg.warn{background:var(--warn-soft);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent)}
+  .msg.info{background:var(--brand-soft);color:var(--brand);border:1px solid color-mix(in srgb,var(--brand) 25%,transparent)}
+  .drop{border:2px dashed var(--line);border-radius:14px;padding:26px 16px;text-align:center;cursor:pointer;transition:border-color .15s, background .15s;background:var(--bg)}
+  .drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+  .drop .big{font-size:15px;font-weight:650}
+  .drop .small{font-size:12.5px;color:var(--muted);margin-top:4px}
+  .drop .icon{font-size:30px;line-height:1;margin-bottom:8px}
+  .filebox{display:none;margin-top:12px;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+  .filebox.show{display:flex}
+  .filebox img{width:52px;height:52px;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:var(--card);flex:none}
+  .filebox .ph{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font-size:22px;flex:none}
+  .filebox .meta{flex:1;min-width:0}
+  .filebox .fname{font-weight:650;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .filebox .fsub{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .xbtn{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:15px;line-height:1;flex:none}
+  .prog{display:none}
+  .prog.show{display:block}
+  .runhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+  .runstate{font-weight:650;font-size:14px}
+  .steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+  .steps li{display:flex;align-items:center;gap:10px;font-size:13.5px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+  .steps .ico{width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:50%;font-size:11px;font-weight:700;background:var(--line);color:var(--muted)}
+  .steps li.done .ico{background:var(--ok);color:#fff}
+  .steps li.fail .ico{background:var(--err);color:#fff}
+  .steps li.active .ico{background:var(--brand);color:#fff;animation:pulse 1.2s ease-in-out infinite}
+  .steps li.active{font-weight:650;border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+  .steps li.skip{opacity:.5}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(.82)}}
+  .artifacts{margin-top:14px;display:none}
+  .artifacts.show{display:block}
+  .artifact{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--bg);margin-top:8px;font-size:13.5px}
+  .artifact b{display:block;font-size:13.5px;word-break:break-word}
+  .artifact span{color:var(--muted);font-size:12.5px}
+  .guide ol{margin:8px 0 0;padding-left:20px}
+  .guide li{margin:10px 0;font-size:13.5px;color:var(--text)}
+  .guide li span{color:var(--muted)}
+  pre.copy{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 44px 11px 12px;overflow-x:auto;font-size:12.5px;margin:8px 0 0;line-height:1.5}
+  pre.copy button{position:absolute;top:7px;right:7px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:7px;font-size:11.5px;padding:4px 8px;cursor:pointer}
+  .footer{text-align:center;color:var(--muted);font-size:12.5px;margin-top:28px}
+  .hidden{display:none !important}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13.5px;opacity:0;pointer-events:none;transition:all .2s;z-index:50;max-width:90vw}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:6px;vertical-align:1px}
+  .dot.ok{background:var(--ok)} .dot.err{background:var(--err)} .dot.busy{background:var(--brand);animation:pulse 1.2s infinite}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="badge">🐱 Catrobat → Android</div>
+    <h1>Turn <span>.catrobat</span> into a<br>Play Store app</h1>
+    <p>Upload your Pocket Code project and get a signed <b>AAB</b> for Google Play + a signed <b>APK</b> for testing — built by GitHub Actions, no tools on your phone.</p>
+    <div class="chips">
+      <span class="chip">✅ Signed AAB</span>
+      <span class="chip">✅ Signed APK</span>
+      <span class="chip">✅ Version name &amp; code</span>
+      <span class="chip">✅ Runs in the cloud</span>
+    </div>
+  </header>
+
+  <!-- STEP 1: CONNECTION -->
+  <section class="card" id="setupCard">
+    <h2><span class="stepnum">1</span> Connect your converter repo <span id="connPill" style="margin-left:auto;font-size:12px;font-weight:600;color:var(--muted)"><span class="dot"></span>Not connected</span></h2>
+    <p class="sub">Paste a GitHub fine-grained token so this page can upload your project and start the build workflow. Everything runs directly from your browser to GitHub.</p>
+
+    <label for="token">GitHub fine-grained personal access token</label>
+    <div class="inline-row">
+      <input type="password" id="token" placeholder="github_pat_..." autocomplete="off" spellcheck="false">
+      <button class="btn ghost small" id="toggleToken" type="button" title="Show / hide token">👁</button>
+    </div>
+    <div class="field-hint">Create it at <a id="patLink" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> → Repository access: <b>Only select repositories</b> → your converter repo → Permissions: <b>Actions: Read and write</b>, <b>Contents: Read and write</b>, <b>Metadata: Read</b> (automatic).</div>
+
+    <div class="check">
+      <input type="checkbox" id="remember" checked>
+      <label for="remember" style="margin:0;font-weight:400">Remember token in this browser (stored in localStorage)</label>
+    </div>
+
+    <details class="adv" id="repoDetails">
+      <summary>Repository settings</summary>
+      <div class="row" style="margin-top:8px">
+        <div>
+          <label for="repoOwner">Owner</label>
+          <input type="text" id="repoOwner" autocapitalize="off" spellcheck="false">
+        </div>
+        <div>
+          <label for="repoName">Repository</label>
+          <input type="text" id="repoName" autocapitalize="off" spellcheck="false">
+        </div>
+      </div>
+      <div>
+        <label for="repoBranch">Branch</label>
+        <input type="text" id="repoBranch" value="main" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="field-hint">The repo must contain the converter files (workflow <code>convert.yml</code> + build patch).</div>
+    </details>
+
+    <div class="btn-row">
+      <button class="btn primary" id="testBtn" type="button">Test connection</button>
+      <span class="field-hint" style="margin:0">Nothing is sent anywhere except <code>api.github.com</code>.</span>
+    </div>
+    <div class="msg" id="connMsg"></div>
+  </section>
+
+  <!-- STEP 2: PROJECT -->
+  <section class="card">
+    <h2><span class="stepnum">2</span> Choose your .catrobat project</h2>
+    <p class="sub">Export your project from Pocket Code (<i>Export</i> → <code>.catrobat</code>) and drop it here.</p>
+
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a .catrobat file">
+      <div class="icon">📦</div>
+      <div class="big">Tap to choose a .catrobat file</div>
+      <div class="small">or drag &amp; drop it here</div>
+    </div>
+    <input type="file" id="fileInput" accept=".catrobat" class="hidden">
+
+    <div class="filebox" id="fileBox">
+      <div class="ph" id="iconPh">🐱</div>
+      <img id="iconImg" class="hidden" alt="Project icon">
+      <div class="meta">
+        <div class="fname" id="fName"></div>
+        <div class="fsub" id="fSub"></div>
+      </div>
+      <button class="xbtn" id="clearFile" type="button" title="Remove file">✕</button>
+    </div>
+
+    <div class="msg" id="fileMsg"></div>
+
+    <details class="adv">
+      <summary>Or use a project that is already in the repository</summary>
+      <div class="check" style="margin-top:10px">
+        <input type="checkbox" id="useExisting">
+        <label for="useExisting" style="margin:0;font-weight:400">Use an existing file path in the repo instead of uploading</label>
+      </div>
+      <input type="text" id="existingPath" class="hidden" placeholder="projects/mygame.catrobat" autocapitalize="off" spellcheck="false" style="margin-top:8px">
+    </details>
+
+    <div class="msg warn" id="publicNote" style="display:block">ℹ️ Projects uploaded here are saved in <code>projects/</code> in your converter repo. If the repo is public, the project file will be public too.</div>
+  </section>
+
+  <!-- STEP 3: APP DETAILS -->
+  <section class="card">
+    <h2><span class="stepnum">3</span> App details for Google Play</h2>
+    <p class="sub">The app name and launcher icon are taken from your project. Set the permanent details below.</p>
+
+    <label for="appId">Application ID <span class="opt">(permanent — cannot change after Play upload)</span></label>
+    <input type="text" id="appId" placeholder="com.abinashgogoi.mygame" autocapitalize="off" spellcheck="false">
+    <div class="field-hint" id="appIdHint">Lowercase letters, digits, underscores and dots, e.g. <code>com.abinashgogoi.mygame</code>. Avoid <code>com.example.*</code>.</div>
+
+    <div class="row">
+      <div>
+        <label for="versionName">Version name</label>
+        <input type="text" id="versionName" value="1.0.0" autocapitalize="off" spellcheck="false">
+      </div>
+      <div>
+        <label for="versionCode">Version code <span class="opt">(must increase per upload)</span></label>
+        <input type="number" id="versionCode" value="1" min="1" max="2100000000" step="1" inputmode="numeric">
+      </div>
+    </div>
+    <div class="field-hint" id="versionHint">Google Play requires every uploaded bundle to have a higher version code than the previous one.</div>
+
+    <div class="btn-row">
+      <button class="btn primary wide" id="buildBtn" type="button">🚀 Build signed AAB + APK</button>
+    </div>
+    <div class="msg" id="buildMsg"></div>
+  </section>
+
+  <!-- STEP 4: PROGRESS -->
+  <section class="card prog" id="progressCard">
+    <h2><span class="stepnum">4</span> Build progress</h2>
+    <div class="runhead">
+      <div class="runstate" id="runState"><span class="dot busy"></span>Starting…</div>
+      <a class="btn ghost small hidden" id="runLink" target="_blank" rel="noopener" href="#">Open workflow run ↗</a>
+    </div>
+    <ul class="steps" id="steps"></ul>
+    <div class="artifacts" id="artifacts"></div>
+    <div class="msg" id="progMsg"></div>
+    <div class="btn-row">
+      <button class="btn ghost small hidden" id="anotherBtn" type="button">Build another app</button>
+    </div>
+  </section>
+
+  <!-- GUIDE -->
+  <section class="card guide">
+    <h2>📘 First-time setup <span style="font-size:12px;color:var(--muted);font-weight:500;margin-left:auto">one time per repo</span></h2>
+    <p class="sub">If the connection test says the workflow is missing, or the build fails about missing secrets, follow these steps once.</p>
+
+    <details class="adv" open>
+      <summary>1. Create your upload keystore and add signing secrets</summary>
+      <div style="padding-top:6px">
+        <ol>
+          <li>On a PC/Mac with Java (or GitHub Codespaces), run the helper script from the repo:
+            <pre class="copy"><button type="button" data-copy>Copy</button><code>./scripts/create-upload-keystore.sh YOUR_GITHUB_USER/YOUR_CONVERTER_REPO</code></pre>
+            <span>It generates <code>upload-key.jks</code> and, if the <code>gh</code> CLI is installed, sets the four secrets automatically. Keep the keystore file and passwords safe — you need them for every future update.</span>
+          </li>
+          <li>Or do it manually:
+            <pre class="copy"><button type="button" data-copy>Copy</button><code>keytool -genkeypair -v -keystore upload-key.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000</code></pre>
+          </li>
+          <li>Add these repository secrets (<i>Settings → Secrets and variables → Actions</i>):
+            <br><code>SIGNING_KEYSTORE_BASE64</code> — base64 of <code>upload-key.jks</code>
+            <br><code>SIGNING_KEYSTORE_PASSWORD</code> — keystore password
+            <br><code>SIGNING_KEY_ALIAS</code> — key alias (e.g. <code>upload</code>)
+            <br><code>SIGNING_KEY_PASSWORD</code> — key password
+            <pre class="copy"><button type="button" data-copy>Copy</button><code># macOS / Linux / Termux
+base64 -w0 upload-key.jks</code></pre>
+          </li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="adv">
+      <summary>2. Enable GitHub Pages for this page</summary>
+      <div style="padding-top:6px">
+        <ol>
+          <li>Repo → <i>Settings → Pages</i> → Source: <b>Deploy from a branch</b> → Branch: <code>main</code> / <code>/ (root)</code> → Save.</li>
+          <li>After a minute the page is live at <code>https://YOUR_USER.github.io/YOUR_REPO/</code>.</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="adv">
+      <summary>3. Publish on Google Play Console</summary>
+      <div style="padding-top:6px">
+        <ol>
+          <li>Create a new app in Play Console with the <b>same application ID</b> you entered here.</li>
+          <li>Download the <code>.aab</code> from the workflow run's <b>Artifacts</b> section.</li>
+          <li><i>Testing → Internal testing</i> → Create release → upload the AAB (first upload can also be done in Production).</li>
+          <li>Complete the store listing, content rating, Data Safety form and privacy policy — then submit for review.</li>
+          <li>For every update: increase the version code here, build again, upload the new AAB.</li>
+        </ol>
+      </div>
+    </details>
+
+    <details class="adv">
+      <summary>⚠️ Good to know before publishing</summary>
+      <div style="padding-top:6px;font-size:13.5px;color:var(--muted)">
+        <p style="margin-top:4px">The standalone app is built from Catroid (AGPLv3) and includes Pocket Code's first-run terms dialog and exit screen, and may request permissions Catroid normally uses. Make sure your Play listing/privacy policy reflects this and that you comply with AGPLv3 when distributing.</p>
+      </div>
+    </details>
+  </section>
+
+  <div class="footer">Runs on GitHub Actions · Your keystore never leaves GitHub Secrets · Page works entirely in your browser</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- helpers ---------- */
+  const $ = (id) => document.getElementById(id);
+  const API = "https://api.github.com";
+  const DEFAULT_APP_PREFIX = "com.abinashgogoi";
+  const WORKFLOW_FILE = "convert.yml";
+  const LS = {
+    token: "catconv_token",
+    settings: "catconv_settings",
+    vc: "catconv_version_codes"
+  };
+  function store(key, value, remember){
+    try{
+      if(remember) localStorage.setItem(key, value); else sessionStorage.setItem(key, value);
+    }catch(e){}
+  }
+  function load(key){
+    try{ return localStorage.getItem(key) || sessionStorage.getItem(key) || ""; }catch(e){ return ""; }
+  }
+  function toast(msg){
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove("show"), 2200);
+  }
+  function showMsg(id, kind, text){
+    const el = $(id);
+    if(!text){ el.className = "msg"; el.textContent = ""; return; }
+    el.className = "msg show " + kind;
+    el.textContent = text;
+  }
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  }
+  function fmtBytes(n){
+    if(n < 1024) return n + " B";
+    if(n < 1048576) return (n/1024).toFixed(1) + " KB";
+    return (n/1048576).toFixed(2) + " MB";
+  }
+  function copyText(text){
+    if(navigator.clipboard && window.isSecureContext){
+      navigator.clipboard.writeText(text).then(()=>toast("Copied"), ()=>fallbackCopy(text));
+    } else fallbackCopy(text);
+  }
+  function fallbackCopy(text){
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); toast("Copied"); }catch(e){}
+    ta.remove();
+  }
+
+  /* ---------- repo settings ---------- */
+  let savedSettings = {};
+  try{ savedSettings = JSON.parse(load(LS.settings) || "{}"); }catch(e){}
+  function deriveRepo(){
+    const host = location.hostname;
+    let owner = "", repo = "";
+    if(host.endsWith(".github.io")){
+      owner = host.slice(0, -".github.io".length);
+      const seg = location.pathname.split("/").filter(Boolean);
+      repo = seg[0] || "";
+    }
+    return {owner: owner || "abinashgogoi124421-cpu", repo: repo || "catrobat-apk-converter"};
+  }
+  const derived = deriveRepo();
+  $("repoOwner").value = savedSettings.owner || derived.owner;
+  $("repoName").value = savedSettings.repo || derived.repo;
+  $("repoBranch").value = savedSettings.branch || "main";
+
+  function saveSettings(){
+    try{
+      localStorage.setItem(LS.settings, JSON.stringify({
+        owner: $("repoOwner").value.trim(),
+        repo: $("repoName").value.trim(),
+        branch: $("repoBranch").value.trim() || "main"
+      }));
+    }catch(e){}
+  }
+  function getRepo(){
+    return {
+      owner: $("repoOwner").value.trim(),
+      repo: $("repoName").value.trim(),
+      branch: $("repoBranch").value.trim() || "main"
+    };
+  }
+  function getToken(){ return $("token").value.trim(); }
+
+  const remembered = load(LS.token);
+  if(remembered){ $("token").value = remembered; $("remember").checked = true; }
+
+  function saveToken(){
+    const t = getToken();
+    try{
+      if($("remember").checked){
+        localStorage.setItem(LS.token, t);
+        sessionStorage.removeItem(LS.token);
+      }else{
+        sessionStorage.setItem(LS.token, t);
+        localStorage.removeItem(LS.token);
+      }
+    }catch(e){}
+    saveSettings();
+  }
+
+  /* ---------- github api ---------- */
+  async function api(path, options){
+    const opts = options || {};
+    const headers = {
+      "Accept": "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28"
+    };
+    const t = getToken();
+    if(t) headers["Authorization"] = "Bearer " + t;
+    if(opts.body) headers["Content-Type"] = "application/json";
+    const res = await fetch(API + path, {
+      method: opts.method || "GET",
+      headers: headers,
+      body: opts.body
+    });
+    return res;
+  }
+  async function ghError(res){
+    let detail = "";
+    try{
+      const j = await res.json();
+      detail = j.message || "";
+      if(j.errors && j.errors.length) detail += " — " + j.errors.map(e => e.message || e.code || JSON.stringify(e)).join(", ");
+    }catch(e){}
+    let hint = "";
+    if(res.status === 401) hint = "Token is invalid or expired.";
+    else if(res.status === 403) hint = "Token lacks permission (need Actions + Contents read/write) or rate limit reached.";
+    else if(res.status === 404) hint = "Not found — check owner/repo and that the token can access this repository.";
+    else if(res.status === 422) hint = "GitHub rejected the request (validation error or workflow missing on that branch).";
+    return new Error((detail || ("HTTP " + res.status)) + (hint ? " — " + hint : ""));
+  }
+  function setConn(status, text){
+    const pill = $("connPill");
+    const map = {
+      ok:  '<span class="dot ok"></span>' + escapeHtml(text),
+      err: '<span class="dot err"></span>' + escapeHtml(text),
+      busy:'<span class="dot busy"></span>' + escapeHtml(text),
+      idle:'<span class="dot"></span>' + escapeHtml(text)
+    };
+    pill.innerHTML = map[status] || map.idle;
+  }
+
+  async function verifyConnection(showMsg){
+    const {owner, repo} = getRepo();
+    if(!getToken()){ if(showMsg) showMsg("connMsg","err","Enter your GitHub token first."); return false; }
+    if(!owner || !repo){ if(showMsg) showMsg("connMsg","err","Enter repository owner and name."); return false; }
+    setConn("busy","Checking…");
+    if(showMsg) showMsg("connMsg","info","Connecting to GitHub…");
+    try{
+      const r = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
+      if(!r.ok) throw await ghError(r);
+      const repoInfo = await r.json();
+      const w = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${WORKFLOW_FILE}`);
+      if(w.status === 404){
+        throw new Error("Repository found, but workflow convert.yml is missing on this branch. Push the converter files first.");
+      }
+      if(!w.ok) throw await ghError(w);
+      saveToken();
+      setConn("ok", "Connected");
+      if(showMsg) showMsg("connMsg","ok",`Connected to ${repoInfo.full_name} ✓ Workflow ready. You can build now.`);
+      return true;
+    }catch(err){
+      setConn("err","Connection failed");
+      if(showMsg) showMsg("connMsg","err", err.message);
+      return false;
+    }
+  }
+
+  /* ---------- zip analyzer (.catrobat = zip with code.xml) ---------- */
+  function readZipEntries(bytes){
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let eocd = -1;
+    const minPos = Math.max(0, bytes.length - 22 - 65535);
+    for(let i = bytes.length - 22; i >= minPos; i--){
+      if(dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+    }
+    if(eocd < 0) return null;
+    const count = dv.getUint16(eocd + 10, true);
+    let p = dv.getUint32(eocd + 16, true);
+    const dec = new TextDecoder("utf-8");
+    const entries = [];
+    for(let n = 0; n < count; n++){
+      if(p + 46 > bytes.length || dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true);
+      const compSize = dv.getUint32(p + 20, true);
+      const nameLen = dv.getUint16(p + 28, true);
+      const extraLen = dv.getUint16(p + 30, true);
+      const commentLen = dv.getUint16(p + 32, true);
+      const localOffset = dv.getUint32(p + 42, true);
+      const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
+      entries.push({name, method, compSize, localOffset});
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    return entries;
+  }
+  async function readZipEntry(bytes, entry){
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if(dv.getUint32(entry.localOffset, true) !== 0x04034b50) return null;
+    const nameLen = dv.getUint16(entry.localOffset + 26, true);
+    const extraLen = dv.getUint16(entry.localOffset + 28, true);
+    const start = entry.localOffset + 30 + nameLen + extraLen;
+    const comp = bytes.subarray(start, start + entry.compSize);
+    if(entry.method === 0) return comp;
+    if(entry.method === 8){
+      if(typeof DecompressionStream === "undefined") return null;
+      const ds = new DecompressionStream("deflate-raw");
+      const stream = new Blob([comp]).stream().pipeThrough(ds);
+      const buf = await new Response(stream).arrayBuffer();
+      return new Uint8Array(buf);
+    }
+    return null;
+  }
+  async function analyzeCatrobat(bytes){
+    const entries = readZipEntries(bytes);
+    if(!entries || !entries.length) return {error:"Not a valid .catrobat archive (zip structure not found)."};
+    const find = (pred) => entries.find(e => pred(e.name));
+    const code = find(n => n === "code.xml") || find(n => n.endsWith("/code.xml"));
+    if(!code) return {error:"No code.xml found inside — this does not look like a valid .catrobat project."};
+    const screen = find(n => n === "manual_screenshot.png" || n.endsWith("/manual_screenshot.png"))
+      || find(n => n === "automatic_screenshot.png" || n.endsWith("/automatic_screenshot.png"));
+    let programName = "";
+    try{
+      const xmlBytes = await readZipEntry(bytes, code);
+      if(xmlBytes){
+        const xml = new TextDecoder("utf-8").decode(xmlBytes);
+        try{
+          const doc = new DOMParser().parseFromString(xml, "application/xml");
+          const node = doc.getElementsByTagName("programName")[0];
+          if(node) programName = (node.textContent || "").trim();
+        }catch(e){}
+        if(!programName){
+          const m = xml.match(/<programName>([\s\S]*?)<\/programName>/);
+          if(m) programName = m[1].trim();
+        }
+      }
+    }catch(e){}
+    let iconBlob = null;
+    if(screen){
+      try{
+        const imgBytes = await readZipEntry(bytes, screen);
+        if(imgBytes) iconBlob = new Blob([imgBytes], {type:"image/png"});
+      }catch(e){}
+    }
+    return {programName, iconBlob};
+  }
+
+  /* ---------- project file handling ---------- */
+  let projectBytes = null;
+  let projectFilename = "";
+  let iconUrl = null;
+  let appIdTouched = false;
+
+  function sanitizeFilename(name){
+    let n = name.replace(/[^A-Za-z0-9._-]/g, "_");
+    if(!/\.catrobat$/i.test(n)) n += ".catrobat";
+    return n;
+  }
+  function safePackageSegment(base){
+    let s = base.replace(/\.catrobat$/i, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if(!s) s = "myapp";
+    if(/^[0-9]/.test(s)) s = "app" + s;
+    return s;
+  }
+  function setFileMessage(kind, text){ showMsg("fileMsg", kind, text); }
+  function resetFile(){
+    projectBytes = null; projectFilename = "";
+    $("fileInput").value = "";
+    $("fileBox").classList.remove("show");
+    $("iconImg").classList.add("hidden");
+    $("iconPh").classList.remove("hidden");
+    if(iconUrl){ URL.revokeObjectURL(iconUrl); iconUrl = null; }
+    setFileMessage("", "");
+  }
+  async function handleFile(file){
+    if(!file) return;
+    if(!/\.catrobat$/i.test(file.name)){
+      setFileMessage("err","Please choose a .catrobat file exported from Pocket Code.");
+      return;
+    }
+    if(file.size > 95 * 1024 * 1024){
+      setFileMessage("err","File is larger than 95 MB — too big for the GitHub contents API. Reduce media size in the project.");
+      return;
+    }
+    setFileMessage("info","Reading project…");
+    let bytes;
+    try{ bytes = new Uint8Array(await file.arrayBuffer()); }
+    catch(e){ setFileMessage("err","Could not read the file."); return; }
+    projectBytes = bytes;
+    projectFilename = sanitizeFilename(file.name);
+    $("fileBox").classList.add("show");
+    $("fName").textContent = projectFilename;
+    $("fSub").textContent = fmtBytes(bytes.length) + " · analyzing…";
+    $("iconImg").classList.add("hidden");
+    $("iconPh").classList.remove("hidden");
+    if(iconUrl){ URL.revokeObjectURL(iconUrl); iconUrl = null; }
+
+    const info = await analyzeCatrobat(bytes);
+    if(info.error){
+      setFileMessage("warn", info.error + " You can still try to build, but it will likely fail.");
+      $("fSub").textContent = fmtBytes(bytes.length);
+    } else {
+      const label = info.programName ? `“${info.programName}”` : "project";
+      $("fSub").textContent = fmtBytes(bytes.length) + " · " + label + " · looks valid ✓";
+      setFileMessage("ok","Project read successfully." + (info.programName ? ` App name: “${info.programName}”.` : ""));
+      if(info.iconBlob){
+        iconUrl = URL.createObjectURL(info.iconBlob);
+        $("iconImg").src = iconUrl;
+        $("iconImg").classList.remove("hidden");
+        $("iconPh").classList.add("hidden");
+      }
+      if(!appIdTouched && !$("appId").value.trim()){
+        const seg = safePackageSegment(projectFilename);
+        $("appId").value = DEFAULT_APP_PREFIX + "." + seg;
+        validateAppId();
+      }
+    }
+    maybePrefillVersionCode();
+    updateBuildEnabled();
+  }
+
+  /* ---------- form validation ---------- */
+  const APP_ID_RE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+  function validateAppId(){
+    const v = $("appId").value.trim();
+    const hint = $("appIdHint");
+    hint.className = "field-hint";
+    if(!v){ hint.textContent = "Lowercase letters, digits, underscores and dots, e.g. com.abinashgogoi.mygame"; return false; }
+    if(!APP_ID_RE.test(v) || v.startsWith("com.example.")){
+      hint.className = "field-hint bad";
+      hint.textContent = v.startsWith("com.example.") ? "Do not start with com.example — choose your own unique id." : "Invalid application ID. Use lowercase letters/digits/underscores separated by dots, e.g. com.abinashgogoi.mygame";
+      return false;
+    }
+    hint.className = "field-hint good";
+    hint.textContent = "Valid application ID: " + v;
+    return true;
+  }
+  function validateAll(){
+    const appOk = validateAppId();
+    const vn = $("versionName").value.trim();
+    const vc = $("versionCode").value.trim();
+    const vnOk = /^[0-9A-Za-z._-]+$/.test(vn);
+    const vcNum = Number(vc);
+    const vcOk = /^[1-9][0-9]*$/.test(vc) && Number.isInteger(vcNum) && vcNum <= 2100000000;
+    const vh = $("versionHint");
+    if(!vnOk || !vcOk){
+      vh.className = "field-hint bad";
+      vh.textContent = !vnOk ? "Version name may only contain letters, digits, dots, dashes and underscores." : "Version code must be a positive integer up to 2100000000.";
+    } else {
+      vh.className = "field-hint";
+      vh.textContent = "Google Play requires every uploaded bundle to have a higher version code than the previous one.";
+    }
+    return appOk && vnOk && vcOk;
+  }
+  function updateBuildEnabled(){
+    $("buildBtn").disabled = !projectBytes && !$("useExisting").checked;
+  }
+  function getVersionStore(){
+    try{ return JSON.parse(localStorage.getItem(LS.vc) || "{}"); }catch(e){ return {}; }
+  }
+  function maybePrefillVersionCode(){
+    const appId = $("appId").value.trim();
+    if(!APP_ID_RE.test(appId)) return;
+    const map = getVersionStore();
+    const last = map[appId];
+    const current = Number($("versionCode").value || 1);
+    if(last && current <= last.code){
+      $("versionCode").value = last.code + 1;
+    }
+  }
+  function rememberVersionCode(appId, code){
+    try{
+      const map = getVersionStore();
+      map[appId] = {code: code};
+      localStorage.setItem(LS.vc, JSON.stringify(map));
+    }catch(e){}
+  }
+
+  /* ---------- github operations ---------- */
+  function bytesToBase64(bytes){
+    let binary = "";
+    const chunk = 0x8000;
+    for(let i = 0; i < bytes.length; i += chunk){
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+  async function uploadProject(owner, repo, branch, filename, bytes){
+    const path = "projects/" + filename;
+    const encPath = path.split("/").map(encodeURIComponent).join("/");
+    const url = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encPath}`;
+    let sha = null;
+    let r = await api(url + "?ref=" + encodeURIComponent(branch));
+    if(r.ok){
+      const j = await r.json();
+      sha = j.sha;
+    } else if(r.status !== 404){
+      throw await ghError(r);
+    }
+    const body = {message: "Upload project " + filename, content: bytesToBase64(bytes), branch: branch};
+    if(sha) body.sha = sha;
+    r = await api(url, {method:"PUT", body: JSON.stringify(body)});
+    if(!r.ok) throw await ghError(r);
+    return path;
+  }
+  async function listRuns(owner, repo){
+    const r = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=20`);
+    if(!r.ok) throw await ghError(r);
+    const j = await r.json();
+    return j.workflow_runs || [];
+  }
+  async function dispatchBuild(owner, repo, branch, inputs){
+    const r = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/workflows/${WORKFLOW_FILE}/dispatches`, {
+      method: "POST",
+      body: JSON.stringify({ref: branch, inputs: inputs})
+    });
+    if(r.status !== 204 && !r.ok) throw await ghError(r);
+  }
+  async function getRunJobs(owner, repo, runId){
+    const r = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/jobs`);
+    if(!r.ok) return [];
+    const j = await r.json();
+    return j.jobs || [];
+  }
+  async function getRunArtifacts(owner, repo, runId){
+    const r = await api(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions/runs/${runId}/artifacts`);
+    if(!r.ok) return [];
+    const j = await r.json();
+    return j.artifacts || [];
+  }
+
+  /* ---------- progress UI ---------- */
+  function setRunState(kind, text){
+    const cls = {ok:"ok", err:"err", busy:"busy", idle:""}[kind] || "";
+    $("runState").innerHTML = `<span class="dot ${cls}"></span>` + escapeHtml(text);
+  }
+  function renderSteps(steps){
+    const ul = $("steps");
+    if(!steps || !steps.length){ ul.innerHTML = ""; return; }
+    ul.innerHTML = steps.map(s => {
+      let cls = "", ico = "•";
+      if(s.status === "completed"){
+        if(s.conclusion === "success" || s.conclusion === "skipped"){ cls = "done"; ico = s.conclusion === "skipped" ? "–" : "✓"; }
+        else { cls = "fail"; ico = "✕"; }
+      } else if(s.status === "in_progress"){ cls = "active"; ico = "●"; }
+      else if(s.status === "queued"){ cls = "active"; ico = "○"; }
+      if(s.conclusion === "skipped") cls += " skip";
+      return `<li class="${cls}"><span class="ico">${ico}</span><span>${escapeHtml(s.name)}</span></li>`;
+    }).join("");
+  }
+  function renderArtifacts(owner, repo, runId, artifacts, runUrl){
+    const box = $("artifacts");
+    let html = `<div style="font-weight:650;font-size:14px;margin-bottom:2px">📦 Build artifacts ready</div>`;
+    if(artifacts.length){
+      html += artifacts.map(a => {
+        const size = fmtBytes(a.size_in_bytes || 0);
+        return `<div class="artifact"><div><b>${escapeHtml(a.name)}</b><span>${size} · .zip bundle containing .aab + .apk</span></div><a class="btn primary small" target="_blank" rel="noopener" href="${escapeHtml(runUrl)}">Download ↗</a></div>`;
+      }).join("");
+    } else {
+      html += `<div class="artifact"><div><b>Artifacts are on the run page</b><span>Open the workflow run and scroll to Artifacts.</span></div><a class="btn primary small" target="_blank" rel="noopener" href="${escapeHtml(runUrl)}">Open run ↗</a></div>`;
+    }
+    html += `<div class="field-hint" style="margin-top:8px">Download the artifact ZIP, extract it, and upload the <code>.aab</code> to Google Play Console. Keep the <code>.apk</code> for testing.</div>`;
+    box.innerHTML = html;
+    box.classList.add("show");
+  }
+
+  let pollTimer = null;
+  function stopPolling(){ if(pollTimer){ clearTimeout(pollTimer); pollTimer = null; } }
+
+  async function pollForRun(owner, repo, beforeIds, startedAt){
+    const deadline = Date.now() + 45 * 60 * 1000;
+    let runId = null;
+    let lastJobKey = "";
+    async function tick(){
+      if(Date.now() > deadline){
+        setRunState("err","Timed out waiting for workflow");
+        showMsg("progMsg","err","Timed out after 45 minutes. Check the Actions tab of your repository.");
+        return;
+      }
+      try{
+        if(!runId){
+          const runs = await listRuns(owner, repo);
+          const match = runs.find(r => !beforeIds.has(r.id) && new Date(r.created_at).getTime() >= startedAt - 15000);
+          if(match){
+            runId = match.id;
+            const runUrl = match.html_url;
+            const link = $("runLink");
+            link.href = runUrl; link.classList.remove("hidden");
+          } else {
+            setRunState("busy","Waiting for workflow to start…");
+            pollTimer = setTimeout(tick, 6000);
+            return;
+          }
+        }
+        const jobList = await getRunJobs(owner, repo, runId);
+        const job = jobList[0];
+        if(!job){
+          setRunState("busy","Workflow started…");
+          pollTimer = setTimeout(tick, 6000);
+          return;
+        }
+        const steps = job.steps || [];
+        const key = job.status + ":" + steps.map(s => s.status + ":" + s.conclusion).join(",");
+        if(key !== lastJobKey){ lastJobKey = key; renderSteps(steps); }
+
+        if(job.status === "queued"){
+          setRunState("busy","Queued on GitHub runners…");
+          pollTimer = setTimeout(tick, 7000);
+        } else if(job.status === "in_progress"){
+          const active = steps.find(s => s.status === "in_progress");
+          setRunState("busy", active ? ("Building: " + active.name + "…") : "Build in progress…");
+          pollTimer = setTimeout(tick, 7000);
+        } else if(job.status === "completed"){
+          renderSteps(steps);
+          if(job.conclusion === "success"){
+            setRunState("ok","Build succeeded 🎉");
+            showMsg("progMsg","ok",`Signed AAB + APK built for ${lastBuild.appId} version ${lastBuild.versionName} (code ${lastBuild.versionCode}).`);
+            const artifacts = await getRunArtifacts(owner, repo, runId);
+            renderArtifacts(owner, repo, runId, artifacts, $("runLink").href);
+            rememberVersionCode(lastBuild.appId, Number(lastBuild.versionCode));
+            if($("appId").value.trim() === lastBuild.appId){
+              $("versionCode").value = Number(lastBuild.versionCode) + 1;
+            }
+            resetBuildButton(true);
+          } else {
+            setRunState("err","Build failed");
+            showMsg("progMsg","err","The workflow failed (" + (job.conclusion || "error") + "). Open the workflow run, expand the failed step to see the error, then fix it and try again.");
+            resetBuildButton(false);
+          }
+          $("anotherBtn").classList.remove("hidden");
+        } else {
+          pollTimer = setTimeout(tick, 7000);
+        }
+      }catch(err){
+        setRunState("busy","Waiting for GitHub…");
+        showMsg("progMsg","warn","Could not read build status: " + err.message + " — retrying…");
+        pollTimer = setTimeout(tick, 8000);
+      }
+    }
+    tick();
+  }
+
+  let lastBuild = null;
+  function resetBuildButton(success){
+    const btn = $("buildBtn");
+    btn.disabled = false;
+    btn.textContent = "🚀 Build signed AAB + APK";
+  }
+
+  async function startBuild(){
+    stopPolling();
+    showMsg("buildMsg","", "");
+    showMsg("progMsg","", "");
+    $("artifacts").classList.remove("show");
+    $("runLink").classList.add("hidden");
+    $("anotherBtn").classList.add("hidden");
+
+    const {owner, repo, branch} = getRepo();
+    if(!getToken()){ showMsg("buildMsg","err","Enter your GitHub token in step 1 first."); $("setupCard").scrollIntoView({behavior:"smooth"}); return; }
+    if(!owner || !repo){ showMsg("buildMsg","err","Repository settings are empty."); return; }
+    const useExisting = $("useExisting").checked;
+    const existingPath = $("existingPath").value.trim();
+    if(!useExisting && !projectBytes){ showMsg("buildMsg","err","Choose a .catrobat file in step 2."); return; }
+    if(useExisting && !existingPath){ showMsg("buildMsg","err","Enter the project path inside the repo (e.g. projects/game.catrobat)."); return; }
+    if(!validateAll()){ showMsg("buildMsg","err","Fix the highlighted app details first."); return; }
+
+    saveToken();
+    const appId = $("appId").value.trim();
+    const versionName = $("versionName").value.trim();
+    const versionCode = $("versionCode").value.trim();
+    lastBuild = {appId, versionName, versionCode};
+
+    const btn = $("buildBtn");
+    btn.disabled = true;
+    btn.textContent = "Working…";
+    $("progressCard").classList.add("show");
+    $("progressCard").scrollIntoView({behavior:"smooth", block:"start"});
+
+    try{
+      // 0. verify connection
+      setRunState("busy","Checking repository access…");
+      const ok = await verifyConnection(false);
+      if(!ok){ throw new Error("Connection failed — check your token and repository in step 1."); }
+
+      // 1. upload project if needed
+      let projectPath;
+      if(useExisting){
+        projectPath = existingPath;
+      } else {
+        setRunState("busy","Uploading project to GitHub…");
+        renderSteps([]);
+        projectPath = await uploadProject(owner, repo, branch, projectFilename, projectBytes);
+      }
+
+      // 2. remember existing run ids
+      let beforeIds = new Set();
+      try{
+        const runs = await listRuns(owner, repo);
+        runs.forEach(r => beforeIds.add(r.id));
+      }catch(e){ /* Actions read may be missing; polling will just fail later with a hint */ }
+
+      // 3. dispatch
+      setRunState("busy","Starting GitHub Actions workflow…");
+      const startedAt = Date.now();
+      await dispatchBuild(owner, repo, branch, {
+        project_path: projectPath,
+        app_id: appId,
+        version_name: versionName,
+        version_code: versionCode
+      });
+      $("progressCard").scrollIntoView({behavior:"smooth", block:"nearest"});
+      pollForRun(owner, repo, beforeIds, startedAt);
+    }catch(err){
+      setRunState("err","Could not start build");
+      showMsg("buildMsg","err", err.message);
+      resetBuildButton(false);
+    }
+  }
+
+  /* ---------- events ---------- */
+  $("testBtn").addEventListener("click", () => verifyConnection(true));
+  $("toggleToken").addEventListener("click", () => {
+    const t = $("token");
+    t.type = t.type === "password" ? "text" : "password";
+  });
+  $("token").addEventListener("change", saveToken);
+
+  const drop = $("drop");
+  const fileInput = $("fileInput");
+  drop.addEventListener("click", () => fileInput.click());
+  drop.addEventListener("keydown", (e) => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); fileInput.click(); } });
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault(); drop.classList.remove("over");
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f) handleFile(f);
+  });
+  fileInput.addEventListener("change", () => {
+    const f = fileInput.files && fileInput.files[0];
+    if(f) handleFile(f);
+  });
+  $("clearFile").addEventListener("click", resetFile);
+
+  $("useExisting").addEventListener("change", () => {
+    const on = $("useExisting").checked;
+    $("existingPath").classList.toggle("hidden", !on);
+    if(on){ resetFile(); }
+    updateBuildEnabled();
+  });
+  $("existingPath").addEventListener("input", updateBuildEnabled);
+
+  $("appId").addEventListener("input", () => {
+    appIdTouched = true;
+    validateAppId();
+  });
+  $("appId").addEventListener("blur", maybePrefillVersionCode);
+  $("versionName").addEventListener("input", validateAll);
+  $("versionCode").addEventListener("input", validateAll);
+  $("buildBtn").addEventListener("click", startBuild);
+  $("anotherBtn").addEventListener("click", () => {
+    $("progressCard").classList.remove("show");
+    $("artifacts").classList.remove("show");
+    $("steps").innerHTML = "";
+    window.scrollTo({top: 0, behavior: "smooth"});
+  });
+
+  document.querySelectorAll("button[data-copy]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const code = btn.parentElement.querySelector("code");
+      if(code) copyText(code.textContent);
+    });
+  });
+
+  /* ---------- init ---------- */
+  updateBuildEnabled();
+  validateAppId();
+  if(getToken()){
+    verifyConnection(false);
+  } else {
+    setConn("idle","Not connected");
+  }
+})();
+</script>
+</body>
+</html>

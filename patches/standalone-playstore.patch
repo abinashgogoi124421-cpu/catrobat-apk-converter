@@ -1,0 +1,87 @@
+diff --git a/catroid/build.gradle b/catroid/build.gradle
+index 1018006..15aec98 100644
+--- a/catroid/build.gradle
++++ b/catroid/build.gradle
+@@ -352,8 +352,8 @@ android {
+             if (!project.hasProperty('packageName')) {
+                 applicationIdSuffix '.standalone'
+             }
+-            versionCode 1
+-            versionName '1.0'
++            versionCode project.hasProperty('versionCode') ? project.property('versionCode').toString().toInteger() : 1
++            versionName project.hasProperty('versionName') ? project.property('versionName').toString() : '1.0'
+ 
+             buildConfigField "String", "START_PROJECT", "\"$projectId\""
+             buildConfigField "String", "PROJECT_NAME", "\"$appName\""
+diff --git a/catroid/gradle/standalone_apk_tasks.gradle b/catroid/gradle/standalone_apk_tasks.gradle
+index 96035cc..81a1f85 100644
+--- a/catroid/gradle/standalone_apk_tasks.gradle
++++ b/catroid/gradle/standalone_apk_tasks.gradle
+@@ -50,7 +50,10 @@ tasks.register('standalonePreparation') {
+      * This is to ensure that the variables like the application name are
+      * already present when the configuration step comes to the android extension.
+      */
+-    if (project.hasProperty('download')) {
++    if (project.hasProperty('download') || project.hasProperty('projectFile')) {
++        if (!project.hasProperty('suffix')) {
++            throw new GradleException('Missing required property -Psuffix=<lowercase identifier>')
++        }
+         project.ext.projectId = project['suffix']
+         if (project.hasProperty('packageName')) {
+             project.ext.appId = project['packageName']
+@@ -59,7 +62,11 @@ tasks.register('standalonePreparation') {
+         project.ext.manifestAppIcon = '@drawable/icon'
+         project.ext.appZipFile = new File(makeAppsCache().absolutePath + '/' + project.ext.projectId + '.zip')
+ 
+-        downloadIfNotExisting(new URL(project['download']), project.ext.appZipFile)
++        if (project.hasProperty('projectFile')) {
++            copyLocalProject(file(project['projectFile']), project.ext.appZipFile)
++        } else {
++            downloadIfNotExisting(new URL(project['download']), project.ext.appZipFile)
++        }
+         determineProjectName(new ZipFile(project.ext.appZipFile))
+     }
+ 
+@@ -96,7 +103,6 @@ tasks.register('standalonePreparation') {
+ }
+ 
+ tasks.register('standaloneCleanup') {
+-    dependsOn 'assembleStandaloneDebug'
+     doLast {
+         if (!project.ext.appZipFile) {
+             /*
+@@ -141,6 +147,14 @@ def downloadIfNotExisting(URL src, File dest) {
+     println "Downloaded to: " + dest.absolutePath
+ }
+ 
++def copyLocalProject(File src, File dest) {
++    if (!src.isFile()) {
++        throw new GradleException("Catrobat project not found: " + src.absolutePath)
++    }
++    dest.bytes = src.bytes
++    println "Copied catrobat project to: " + dest.absolutePath
++}
++
+ void determineProjectName(ZipFile appZip) {
+     def codeXmlEntry = appZip.getEntry('code.xml')
+     String codeXmlContents = appZip.getInputStream(codeXmlEntry).text
+@@ -217,8 +231,18 @@ def messUpIntentFilters() {
+ tasks.configureEach { task ->
+     if (task.name == 'preStandaloneDebugBuild' || task.name == 'preStandaloneSignedReleaseBuild') {
+         task.dependsOn 'standalonePreparation'
+-    } else if (task.name == 'assembleStandaloneDebug') {
++    } else if (task.name == 'assembleStandaloneDebug'
++            || task.name == 'assembleStandaloneSignedRelease'
++            || task.name == 'bundleStandaloneSignedRelease') {
+         task.finalizedBy 'standaloneCleanup'
+     }
+ }
+ 
++/*
++ * Resolve the standalone project during script evaluation, i.e. before the
++ * android {} block reads appId, projectId and appName.
++ */
++if (project.hasProperty('download') || project.hasProperty('projectFile')) {
++    tasks.named('standalonePreparation').get()
++}
++
